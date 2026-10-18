@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  mysql-db:
+    image: mysql:8.0
+    container_name: school-mysql-db
+    ports:
+      - "3306:3306"
+    environment:
+      MYSQL_DATABASE: school_db
+      MYSQL_ROOT_PASSWORD: root
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/1-schema.sql
+      - ./database/sample-data.sql:/docker-entrypoint-initdb.d/2-sample-data.sql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  backend-api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: school-backend-api
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=jdbc:mysql://mysql-db:3306/school_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
+      - DATABASE_USERNAME=root
+      - DATABASE_PASSWORD=root
+      - MAIL_HOST=smtp.gmail.com
+      - MAIL_PORT=587
+      - MAIL_USERNAME=test@gmail.com
+      - MAIL_PASSWORD=testpassword
+    depends_on:
+      mysql-db:
+        condition: service_healthy
+
+  frontend-spa:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: school-frontend-spa
+    ports:
+      - "80:80"
+    depends_on:
+      - backend-api
+
+volumes:
+  mysql-data:
